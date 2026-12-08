@@ -28,12 +28,12 @@
 
 「고친 코드가 닿는 화면」 = 바꿀 코드를 함께 쓰는 다른 화면이다(예: 문제 1에서는 상품 상세의 별점 · 홈의 종류 메뉴).
 
-- 원인:
-- 추천 방법과 이유:
-- 바꿀 파일(이 파일만 수정 스킬이 고친다 — 경로만):
-- 건드리지 않을 파일:
-- 고친 코드가 닿는 화면:
-- 영향 요약(한 문장 — 기능마다의 근거는 아래 「영향 범위」 표):
+- 원인: 서로 다른 두 결함이 `reservations/views.py`의 규칙 판단에 있다. (1) 휴무 요일 비교가 하루 어긋난다 — `strftime("%w")`는 일요일=0인데 매장의 `closed_weekday`는 월요일=0이다(`reservations/views.py:51`). 그래서 월요일(%w=1)은 받아지고 일요일(%w=0)은 「월요일 휴무」로 거절된다. (2) 하루 한도의 합계가 그날이 아니라 같은 「시각」의 예약만 더한다 — `filter(..., pickup_at=pickup_at)`(`reservations/views.py:65-67`). 시각이 다르면 같은 날이어도 세지 않아 20개까지 받아진다.
+- 추천 방법과 이유: (1) 요일은 `pickup_date.weekday()`(월요일=0)로 비교해 `closed_weekday`와 기준을 맞춘다. (2) 합계는 픽업 날짜(서울 시각)가 같은 예약으로 센다(`pickup_at__date=pickup_date`, 저장은 UTC지만 현재 시간대 서울로 날짜를 계산한다 — `reservations/status.py`의 「예약 현황」 표와 같은 기준). 두 곳 모두 규칙의 판단 조건만 고치고, 안내 문구 · 우선순위 · 숫자 · 저장과 알림은 그대로 둔다(제약 1 · 2 · 3). 어느 매장 · 어느 요일 · 어느 한도에도 맞는 일반 식이다.
+- 바꿀 파일(이 파일만 수정 스킬이 고친다 — 경로만): reservations/views.py
+- 건드리지 않을 파일: reservations/models.py · reservations/status.py · reservations/seeding.py · bakery/settings.py · templates/reservations/ · catalog/ · harness/ · docs/ · 테스트
+- 고친 코드가 닿는 화면: 픽업 예약 접수(`/reservations/new/`)의 결과 안내. 「예약 현황」 표(`reservations/status.py`)는 저장된 예약을 읽기만 하므로 바뀌지 않는다.
+- 영향 요약(한 문장 — 기능마다의 근거는 아래 「영향 범위」 표): 파일 1개를 바꾸면 픽업 예약 접수의 휴무 요일 판단과 하루 한도 합계가 영향을 받는다.
 - 자세한 분석: `notes/analysis-3.md`
 
 ## 지킬 기능 (회귀 테스트: 고치기 전후 모두 통과)
