@@ -29,12 +29,12 @@
 
 「고친 코드가 닿는 화면」 = 바꿀 코드를 함께 쓰는 다른 화면이다(예: 문제 1에서는 상품 상세의 별점 · 홈의 종류 메뉴).
 
-- 원인:
-- 추천 방법과 이유:
-- 바꿀 파일(이 파일만 수정 스킬이 고친다 — 경로만):
-- 건드리지 않을 파일:
-- 고친 코드가 닿는 화면:
-- 영향 요약(한 문장 — 기능마다의 근거는 아래 「영향 범위」 표):
+- 원인: 골드 회원가 계산이 화면마다 따로 있고, 할인율 설정을 일부만 읽는다. 상세(`catalog/shop_views.py:17-19`)와 목록 필터(`catalog/templatetags/member.py:16-18`)는 설정을 읽고 규칙대로 「10원 미만 버림」을 하지만, 장바구니(`catalog/shop_views.py:70`)는 `0.9`를 곱해 10원 단위로 반올림하고(3,915 → 3,920), 주문(`catalog/shop_views.py:92`)은 `0.9`를 직접 적는다. 헤더 배너 문구도 「10%」로 고정돼 있다(`templates/partials/header_extra.html:11`). 그래서 상세 3,910원 · 장바구니 3,920원이 갈리고, 할인율을 15%로 덮으면 목록 · 상세 2곳만 따라간다(2/5).
+- 추천 방법과 이유: 가격 규칙을 한 모듈(`catalog/pricing.py`: `discount_rate(tier)` · `price_for(price, tier)`)에 모으고, 설정 읽기와 끝자리 처리(10원 미만 버림)를 그 안에 둔다. 상세 · 목록 필터 · 장바구니 · 주문은 이 모듈만 부르고, 배너 할인율은 컨텍스트로 받아 템플릿이 그대로 쓴다. 설정 참조가 1곳이 되고 숫자를 코드에 적은 곳이 없어진다. 일반 등급은 할인율이 0이라 정가를 그대로 돌려준다(P1). 금액 표시 형식과 화면 구성은 바꾸지 않는다(제약 4).
+- 바꿀 파일(이 파일만 수정 스킬이 고친다 — 경로만): catalog/pricing.py · catalog/shop_views.py · catalog/templatetags/member.py · catalog/context_processors.py · templates/partials/header_extra.html
+- 건드리지 않을 파일: bakery/settings.py(할인율 값은 운영팀이 바꾼다 — 제약 3) · catalog/views.py · catalog/models.py · templates/catalog/ · reservations/ · catalog/seeding.py · bakery/diagnostics.py · harness/ · docs/ · 테스트
+- 고친 코드가 닿는 화면: 상품 목록의 회원가 칸 · 상품 상세 회원가 · 장바구니 단가와 합계 · 주문 완료 금액 · 헤더 배너(`catalog/templatetags/member.py`와 컨텍스트 프로세서는 모든 화면이 쓴다)
+- 영향 요약(한 문장 — 기능마다의 근거는 아래 「영향 범위」 표): 파일 5개를 바꾸면 목록 · 상세 · 장바구니 · 주문 완료의 골드 금액과 헤더 배너 문구가 영향을 받는다.
 - 자세한 분석: `notes/analysis-2.md`
 
 ## 지킬 기능 (회귀 테스트: 고치기 전후 모두 통과)

@@ -5,14 +5,13 @@
 """
 
 from django import template
-from django.conf import settings
+
+from catalog import pricing
 
 register = template.Library()
 
 
 @register.filter
 def member_price(price, tier):
-    """정가와 회원 등급으로 목록에 보일 회원가(원)를 계산한다."""
-    rate = settings.MEMBER_DISCOUNT_RATES[tier]
-    discounted = price * (100 - rate) // 100
-    return discounted - discounted % 10  # 10원 미만 버림
+    """정가와 회원 등급으로 목록에 보일 회원가(원). 계산은 catalog.pricing이 한다."""
+    return pricing.price_for(price, tier)
